@@ -1,55 +1,45 @@
-# Connect Agent MCP Server
+# Connect Agent to MCP Server
 
-Connect OpenAI Agents SDK agents to MCP servers over Streamable HTTP, using Gemini 2.5 Flash as the reasoning model.
+Connect **OpenAI Agents SDK** agents to an **MCP (Model Context Protocol)** server over **Streamable HTTP**, using **Gemini 2.5 Flash** as the reasoning model.
 
+[![CI](https://github.com/Sohail-AI-Architect/connect_agent_mcp_server/actions/workflows/ci.yml/badge.svg)](https://github.com/Sohail-AI-Architect/connect_agent_mcp_server/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![MCP](https://img.shields.io/badge/MCP-Streamable%20HTTP-6E56CF)](https://modelcontextprotocol.io/)
 [![OpenAI Agents SDK](https://img.shields.io/badge/OpenAI%20Agents%20SDK-0.3.3%2B-412991)](https://openai.github.io/openai-agents-python/)
 [![Gemini](https://img.shields.io/badge/Gemini-2.5%20Flash-4285F4?logo=google&logoColor=white)](https://deepmind.google/technologies/gemini/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-> Status: experimental reference implementation. It is intentionally small so the MCP-to-agent wiring is easy to read, extend, and reuse.
+> **Client-side reference implementation.** This repo is the agent/MCP client. **Bring your own MCP server** (with the prompts/tools you want to expose).
 
----
+## What this project demonstrates
 
-## Overview
+- **MCP-over-HTTP agent wiring**: connects to an MCP server using `MCPServerStreamableHttp`.
+- **Runtime prompts from MCP**: fetches `sys_prompt` and `cal_prompt` from the MCP server at runtime (not hardcoded in app logic).
+- **Runtime tools from MCP**: the agent uses tools exposed by the MCP server.
+- **Gemini + OpenAI Agents SDK**: Gemini 2.5 Flash is used through an OpenAI-compatible client.
+- **Dynamic tool filtering**: optional context-aware tool governance (allow/deny tools by run context).
 
-`connect_agent_mcp_server` demonstrates how to build an AI agent that gets its **prompts** and **tools** from a [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server instead of hard-coding them in the application.
+## Screenshots
 
-The project:
-
-- Connects to an MCP server over **Streamable HTTP** (`MCPServerStreamableHttp`).
-- Fetches two MCP prompts at runtime: `sys_prompt` and `cal_prompt`.
-- Creates an **OpenAI Agents SDK** `Agent` whose instructions come from `sys_prompt`.
-- Exposes every MCP tool discovered on the server to that agent.
-- Runs the agent with the `cal_prompt` prompt and a run context.
-- Uses **Gemini 2.5 Flash** through Gemini's OpenAI-compatible endpoint.
-- Includes an optional **context-aware dynamic tool filter** that decides which tools are visible to the agent at runtime.
-
-### Why this matters for AI agent architectures
-
-- **Separation of behavior and code:** prompts and tools live on the MCP server, so they can change without redeploying the agent.
-- **Standardized integration:** MCP provides a common contract for tools, prompts, and context across clients and servers.
-- **Provider flexibility:** the agent runs on Gemini while using the OpenAI-compatible `AsyncOpenAI` client, so the model layer is swappable.
-- **Runtime tool governance:** the dynamic tool filter shows how to enable or hide tools per user, role, or run context before the model sees them.
-- **Reusable pattern:** the same client can point at local, remote, or multiple MCP servers as the system grows.
-
----
+| Architecture | Smoke check (local) |
+|---|---|
+| ![Architecture flow](docs/screenshots/architecture.png) | ![Terminal smoke test](docs/screenshots/terminal-smoke.png) |
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    subgraph MCP["MCP Server (Streamable HTTP)"]
+    subgraph MCP["MCP Server (Streamable HTTP) - bring your own"]
         P1["Prompt: sys_prompt"]
         P2["Prompt: cal_prompt"]
         T["Tools"]
     end
 
-    subgraph APP["connect_agent_mcp_server"]
+    subgraph APP["connect_agent_mcp_server (this repo)"]
         C["MCPServerStreamableHttp"]
         A["OpenAI Agents SDK Agent"]
         R["Runner.run()"]
-        F["Optional dynamic tool filter"]
+        F["Dynamic tool filter (optional)"]
     end
 
     G["Gemini 2.5 Flash<br/>OpenAI-compatible endpoint"]
@@ -64,61 +54,34 @@ flowchart LR
     R --> O["Final output"]
 ```
 
-### Request flow
-
-1. `main.py` builds an MCP connection with `connection(url)`.
-2. `mcp_server(connection)` creates an `MCPServerStreamableHttp` session.
-3. Inside the session, the agent fetches `cal_prompt` and `sys_prompt` from the MCP server.
-4. `create_agent(server, sys_msg)` builds an agent with the server's tools attached.
-5. `Runner.run(agent, prompt, context=...)` executes the task.
-6. The final answer is printed to the terminal.
-
----
-
 ## Project structure
 
 ```text
 connect_agent_mcp_server/
-├── main.py                          # Entry point: connects to MCP, fetches prompts, runs the agent
+├── main.py                          # Entry point: connects to MCP, fetches prompts, runs agent
 ├── my_config/
-│   └── gemini_config.py             # Gemini client, MCP connection helpers, agent factory
+│   └── gemini_config.py             # Env config, Gemini client/model, MCP helpers, agent factory
 ├── dynamic_tool_function/
 │   └── dynamic_tool.py              # Context-aware tool filter (optional)
-├── pyproject.toml                   # Project metadata and dependencies
-├── uv.lock                          # Locked dependency graph for uv
-├── .python-version                  # Pins Python 3.11
-├── .gitignore
-└── README.md
+├── tests/
+│   └── test_smoke.py                # Smoke tests (no API keys/network required)
+├── docs/screenshots/                # README screenshots
+├── .env.example                     # Placeholder env template
+├── pyproject.toml
+└── uv.lock
 ```
-
-### Key modules
-
-| File | Responsibility |
-|------|----------------|
-| `main.py` | Creates the MCP session, loads prompts, runs the agent, handles top-level errors. |
-| `my_config/gemini_config.py` | Loads environment variables, configures Gemini via `AsyncOpenAI`, defines `connection()`, `mcp_server()`, and `create_agent()`. |
-| `dynamic_tool_function/dynamic_tool.py` | Example `tool_filter` that enables tools only when `run_context.context["age"] > 20`. |
-
----
 
 ## Requirements
 
-- **Python 3.11+** (pinned to 3.11 in `.python-version`)
-- **uv** (recommended) or `pip`
-- A running **MCP server** that exposes:
-  - Streamable HTTP transport at an endpoint such as `http://127.0.0.1:8000/mcp/`
-  - A prompt named `cal_prompt` with arguments `n1`, `n2`, `sign`
-  - A prompt named `sys_prompt` with an argument `field`
-  - Any tools the agent should be able to call
-- A **Gemini API key** and an **OpenAI API key** (the latter is currently used for tracing)
+- Python 3.11+
+- `uv` (recommended) or `pip`
+- A running **MCP server** (Streamable HTTP) exposing:
+  - prompt: `sys_prompt` (arg: `field`)
+  - prompt: `cal_prompt` (args: `n1`, `n2`, `sign`)
+  - the tools your agent should use
+- Gemini API key (and optional OpenAI key for tracing export)
 
-> This repository contains the **agent/client side only**. The MCP server is a separate process and must be started before running the example.
-
----
-
-## Installation
-
-### Option A — uv (recommended)
+## Setup (uv)
 
 ```bash
 git clone https://github.com/Sohail-AI-Architect/connect_agent_mcp_server.git
@@ -126,321 +89,79 @@ cd connect_agent_mcp_server
 uv sync
 ```
 
-`uv sync` creates `.venv`, installs the locked dependencies, and uses Python 3.11 from `.python-version`.
-
-### Option B — pip
-
-```bash
-git clone https://github.com/Sohail-AI-Architect/connect_agent_mcp_server.git
-cd connect_agent_mcp_server
-
-python -m venv .venv
-# macOS / Linux
-source .venv/bin/activate
-# Windows PowerShell
-.\.venv\Scripts\Activate.ps1
-
-pip install "openai-agents>=0.3.3" "python-decouple>=3.8" "python-dotenv>=1.1.1" "rich>=14.2.0"
-```
-
----
-
 ## Environment configuration
 
-Create a `.env` file in the repository root:
-
-```dotenv
-# Used by set_tracing_export_api_key() for OpenAI Agents tracing
-OPENAI_API_KEY=sk-...
-
-# Gemini credentials
-GEMINI_API_KEY=your-gemini-api-key
-GEMINI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
-```
-
-`python-decouple` loads these variables at import time. If a variable is missing, `gemini_config.py` raises an error before the agent starts.
-
-### Environment variable reference
-
-| Variable | Required | Purpose |
-|----------|----------|---------|
-| `OPENAI_API_KEY` | Yes | Passed to `set_tracing_export_api_key()` to enable OpenAI Agents tracing. |
-| `GEMINI_API_KEY` | Yes | API key for Gemini's OpenAI-compatible endpoint. |
-| `GEMINI_BASE_URL` | Yes | Base URL of the OpenAI-compatible Gemini endpoint. The example above uses Google's standard compatibility endpoint. |
-
-The model name is currently hard-coded as `gemini-2.5-flash` in `my_config/gemini_config.py`.
-
-> Never commit `.env` or real API keys. `.env` is already listed in `.gitignore`.
-
-### About tracing
-
-`main.py` currently enables tracing with an OpenAI key. If you do not need tracing, replace this line in `my_config/gemini_config.py`:
-
-```python
-set_tracing_export_api_key(openai_key)
-```
-
-with the OpenAI Agents SDK option:
-
-```python
-from agents import set_tracing_disabled
-
-set_tracing_disabled(True)
-```
-
----
-
-## Usage
-
-### 1. Start your MCP server
-
-Make sure a compatible MCP server is running and reachable at the URL configured in `main.py`:
-
-```python
-connect = connection("http://127.0.0.1:8000/mcp/")
-```
-
-The server must expose the prompts and tools described in the [Requirements](#requirements) section.
-
-### 2. Run the agent
+Copy the template and set **placeholders locally** (never commit real keys):
 
 ```bash
-# with uv
+cp .env.example .env
+```
+
+`.env.example`:
+
+```dotenv
+OPENAI_API_KEY=
+GEMINI_API_KEY=
+GEMINI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
+MCP_SERVER_URL=http://127.0.0.1:8000/mcp/
+
+# Optional: set to true to disable OpenAI Agents tracing export
+TRACING_DISABLED=false
+```
+
+### Security notes
+- Secrets are **env-only** (`.env` is gitignored). Never commit API keys.
+- `TRACING_DISABLED=true` disables tracing export.
+- If tracing is enabled, OpenAI tracing export uses `OPENAI_API_KEY`.
+- Only connect to MCP servers you trust; tool calls can have side effects.
+
+## Run
+
+Start your MCP server first, then:
+
+```bash
 uv run main.py
-
-# or with an activated virtual environment
-python main.py
 ```
 
-### What the default example does
+The default demo fetches prompts from MCP and runs a sample calculation prompt with context `{"age": 25, "role": "admin"}`.
 
-1. Opens a Streamable HTTP session with the MCP server.
-2. Requests `cal_prompt` with:
+## Dynamic tool filter example
 
-   ```json
-   { "n1": "500", "n2": "200", "sign": "subtract" }
-   ```
-
-3. Requests `sys_prompt` with:
-
-   ```json
-   { "field": "english" }
-   ```
-
-4. Builds an agent instructed by the returned system prompt.
-5. Runs the agent with the returned calculation prompt and the run context:
-
-   ```python
-   {"age": 25, "role": "admin"}
-   ```
-
-6. Prints the final output. With a calculator-style MCP tool available, the result is typically `300`.
-
-### Example output
-
-```text
-300
-```
-
-The exact output depends on the prompts and tools exposed by your MCP server.
-
----
-
-## How it works
-
-### MCP connection helpers
-
-```python
-def connection(url):
-    return MCPServerStreamableHttpParams(url=url)
-
-def mcp_server(connection):
-    return MCPServerStreamableHttp(params=connection)
-```
-
-`MCPServerStreamableHttp` is an async context manager. Entering the context starts the MCP session; leaving it closes the transport.
-
-### Fetching prompts
-
-```python
-get_prom = await server.get_prompt(
-    "cal_prompt",
-    {"n1": "500", "n2": "200", "sign": "subtract"},
-)
-get_sys_msg = await server.get_prompt("sys_prompt", {"field": "english"})
-
-sys_msg = get_sys_msg.messages[0].content.text
-prompt = get_prom.messages[0].content.text
-```
-
-Prompts are defined and versioned on the MCP server, not in this repository.
-
-### Creating and running the agent
-
-```python
-agent = create_agent(server, sys_msg)
-res = await Runner.run(
-    agent,
-    prompt,
-    context={"age": 25, "role": "admin"},
-)
-print(res.final_output)
-```
-
-`create_agent()` attaches the live MCP server session to the agent:
-
-```python
-Agent(
-    name="Assistant",
-    instructions=sys_prompt,
-    model=gemini_model,
-    mcp_servers=[server],
-)
-```
-
-The OpenAI Agents SDK discovers the server's tools automatically and exposes them to the model during the run.
-
----
-
-## Configuration and customization
-
-### Enable the dynamic tool filter
-
-The filter is implemented but disabled by default. In `my_config/gemini_config.py`, uncomment it:
-
-```python
-def mcp_server(connection):
-    return MCPServerStreamableHttp(
-        params=connection,
-        tool_filter=dynamic_tool_func,
-    )
-```
-
-The filter in `dynamic_tool_function/dynamic_tool.py` enables a tool only when the run context contains an `age` greater than 20:
+`dynamic_tool_function/dynamic_tool.py` includes a context-aware filter:
 
 ```python
 async def dynamic_tool_func(ctx: ToolFilterContext, tool) -> bool:
-    if ctx.run_context.context["age"] > 20:
-        return True
-    return False
+    context = getattr(ctx.run_context, "context", None) or {}
+    age = context.get("age")
+    try:
+        age_value = int(age)
+    except (TypeError, ValueError):
+        return False
+    return age_value > 20
 ```
 
-Because it indexes `context["age"]` directly, every run must include that key or the filter will raise a `KeyError`.
+Enable it in `my_config/gemini_config.py` by passing `tool_filter=dynamic_tool_func` to `MCPServerStreamableHttp(...)`.
 
-### Use a static tool filter
+## Verified checks (CI)
 
-Instead of filtering dynamically, restrict tools by name:
+GitHub Actions runs:
+- `python -m compileall main.py my_config dynamic_tool_function tests`
+- `ruff check .`
+- `pytest -q`
 
-```python
-from agents.mcp import create_static_tool_filter
+Local (when deps installed):
 
-tool_filter = create_static_tool_filter(
-    allowed_tool_names=["plus", "subtract"],
-    blocked_tool_names=[],
-)
+```bash
+python -m compileall main.py my_config dynamic_tool_function tests
+ruff check .
+pytest -q
 ```
 
-### Change the MCP server URL
+## Limitations (intentional)
+- This repo is the **client side only** (no bundled MCP server).
+- The sample prompt names/args are demo-oriented; point to your own MCP server and prompts.
+- Tracing/model/provider settings are minimal by design for readability.
 
-Edit the call in `main.py`:
+## License
 
-```python
-connect = connection("https://your-mcp-server.example.com/mcp/")
-```
-
-If the server requires authentication, add the appropriate headers to `MCPServerStreamableHttpParams` (for example, an `Authorization` header).
-
-### Change the model
-
-Edit `my_config/gemini_config.py`:
-
-```python
-gemini_model = OpenAIChatCompletionsModel(
-    openai_client=gemini_client,
-    model="gemini-2.5-flash",
-)
-```
-
-Any model that your OpenAI-compatible endpoint exposes can be used here.
-
-### Connect more than one MCP server
-
-```python
-agent = Agent(
-    name="Assistant",
-    instructions=sys_prompt,
-    model=gemini_model,
-    mcp_servers=[server, another_server],
-)
-```
-
-### List available prompts
-
-The repository includes a commented example in `main.py`:
-
-```python
-prompts = await server.list_prompts()
-for item in prompts.prompts:
-    print(item.name)
-```
-
----
-
-## Troubleshooting
-
-| Symptom | Likely cause | Fix |
-|---------|--------------|-----|
-| `Connection refused` or timeout | MCP server is not running, or the URL/path is wrong | Start the server and confirm `http://127.0.0.1:8000/mcp/` is reachable. |
-| `KeyError: 'OPENAI_API_KEY'` / `'GEMINI_API_KEY'` | `.env` missing, incomplete, or not in the working directory | Create `.env` at the repository root and run from that directory. |
-| `401` / `403` from the model provider | Invalid Gemini key or incorrect `GEMINI_BASE_URL` | Verify the key and use the OpenAI-compatible base URL shown above. |
-| Prompt not found | The MCP server does not expose `cal_prompt` / `sys_prompt` | Check the exact prompt names on the server with `server.list_prompts()`. |
-| Agent answers without calling tools | Tools were filtered out, the server exposes none, or the model chose not to call them | Inspect the server's tool list and the active `tool_filter` configuration. |
-| `KeyError: 'age'` | Dynamic tool filter is enabled without an `age` in the run context | Pass `context={"age": ...}` to `Runner.run()` or guard the key access. |
-| No output / unexpected text | The prompt on the MCP server differs from what you expect | Inspect the returned prompt content before running the agent. |
-
----
-
-## Security notes
-
-- Keep `.env` out of version control and rotate any key that is exposed.
-- The example uses a local MCP endpoint. Do not expose an unauthenticated MCP server to the public internet.
-- Tracing can send run metadata to OpenAI. Disable tracing if that is not acceptable for your data.
-- Review MCP tools before exposing them to an agent; tools with side effects should require explicit approval or additional safeguards.
-
----
-
-## Limitations and next steps
-
-- The MCP server implementation is not included; the expected prompts and URL are hard-coded in the example.
-- There are currently no automated tests, retries, or connection health checks.
-- Tool filtering is example-level; production systems should validate authorization server-side as well.
-- No license file is included in this repository. Add a license before redistributing or accepting external contributions.
-
-Possible next steps:
-
-- Move the MCP URL and prompt names into environment variables.
-- Add authenticated remote MCP support.
-- Add unit tests with a mock MCP server.
-- Add structured logging and tracing configuration.
-- Package the client as a reusable library instead of a single script.
-
----
-
-## Contributing
-
-1. Fork the repository.
-2. Create a feature branch.
-3. Add or update tests where applicable.
-4. Open a pull request with a clear description of the change.
-
----
-
-## Acknowledgements
-
-Built with:
-
-- [OpenAI Agents SDK](https://openai.github.io/openai-agents-python/)
-- [Model Context Protocol](https://modelcontextprotocol.io/)
-- [Google Gemini](https://deepmind.google/technologies/gemini/)
-- [Rich](https://github.com/Textualize/rich)
-- [python-decouple](https://github.com/HBNetwork/python-decouple)
+MIT — see [LICENSE](LICENSE).
