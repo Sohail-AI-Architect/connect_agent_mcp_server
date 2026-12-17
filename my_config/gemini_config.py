@@ -10,14 +10,19 @@ from __future__ import annotations
 import os
 from typing import Any
 
-from agents import Agent, AsyncOpenAI, OpenAIChatCompletionsModel, set_tracing_disabled, set_tracing_export_api_key
+from agents import (
+    Agent,
+    AsyncOpenAI,
+    OpenAIChatCompletionsModel,
+    set_tracing_disabled,
+    set_tracing_export_api_key,
+)
 from agents.mcp import MCPServerStreamableHttp, MCPServerStreamableHttpParams
 from decouple import config
 
 
-
 def _env(name: str, default: str = "") -> str:
-    # Prefer real environment variables, then python-decouple (.env).
+    """Read config from OS env first, then .env (python-decouple), then default."""
     value = os.getenv(name)
     if value is not None and value != "":
         return value
@@ -28,6 +33,7 @@ def _env(name: str, default: str = "") -> str:
 
 
 def _as_bool(value: str | bool | None) -> bool:
+    """Parse common truthy env values ("1/true/yes/on")."""
     if isinstance(value, bool):
         return value
     return str(value or "").strip().lower() in {"1", "true", "yes", "on"}
@@ -36,9 +42,10 @@ def _as_bool(value: str | bool | None) -> bool:
 def configure_tracing() -> None:
     """Configure OpenAI Agents tracing safely.
 
+    Why: local demos should not crash when tracing keys are absent.
     - If TRACING_DISABLED is true, tracing is disabled.
     - If OPENAI_API_KEY is present, it is used for tracing export.
-    - Otherwise tracing is disabled to avoid hard failure in local demos.
+    - Otherwise tracing is disabled.
     """
     if _as_bool(_env("TRACING_DISABLED", "false")):
         set_tracing_disabled(True)
@@ -52,6 +59,7 @@ def configure_tracing() -> None:
 
 
 def build_gemini_model() -> OpenAIChatCompletionsModel:
+    """Build a Gemini-backed chat model client for the OpenAI Agents SDK."""
     gemini_key = _env("GEMINI_API_KEY", "")
     base_url = _env("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/")
     if not gemini_key:
@@ -64,8 +72,16 @@ def build_gemini_model() -> OpenAIChatCompletionsModel:
 
 
 def connection(url: str | None = None) -> MCPServerStreamableHttpParams:
-    """Build MCP Streamable HTTP connection params (env-configurable default)."""
-    server_url = url or _env("MCP_SERVER_URL", "http://127.0.0.1:8000/mcp/")
+    """Build MCP Streamable HTTP connection params (env-configurable).
+
+    Args:
+        url: Optional explicit MCP server URL. Falls back to MCP_SERVER_URL env.
+    """
+    server_url = (url or _env("MCP_SERVER_URL", "http://127.0.0.1:8000/mcp/")).strip()
+    if not server_url:
+        raise ValueError("MCP server URL is empty. Set MCP_SERVER_URL or pass a URL.")
+    if not (server_url.startswith("http://") or server_url.startswith("https://")):
+        raise ValueError("MCP server URL must start with http:// or https://")
     return MCPServerStreamableHttpParams(url=server_url)
 
 
@@ -88,9 +104,10 @@ def create_agent(server: MCPServerStreamableHttp, sys_prompt: str) -> Agent:
     )
 
 
-# Backward-compatible names (used by existing scripts)
-gemini_model = None
+# Backward-compatible name (older scripts may import this symbol).
+gemini_model: Any = None
 
 
 def get_default_mcp_server_url() -> str:
+    """Return the configured MCP server URL (or local default)."""
     return _env("MCP_SERVER_URL", "http://127.0.0.1:8000/mcp/")
