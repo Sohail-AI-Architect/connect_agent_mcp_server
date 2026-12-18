@@ -47,7 +47,7 @@ async def main() -> None:
             )
             print(result.final_output)
 
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - top-level demo guardrail for readable local errors
         # Keep demo errors readable for local runs.
         rich.print(f"[bold red]Error:[/bold red] {e}")
 

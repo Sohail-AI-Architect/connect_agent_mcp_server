@@ -28,7 +28,7 @@ def _env(name: str, default: str = "") -> str:
         return value
     try:
         return str(config(name, default=default))
-    except Exception:
+    except Exception:  # noqa: BLE001 - fallback to default when config source is unavailable
         return default
 
 
@@ -80,7 +80,7 @@ def connection(url: str | None = None) -> MCPServerStreamableHttpParams:
     server_url = (url or _env("MCP_SERVER_URL", "http://127.0.0.1:8000/mcp/")).strip()
     if not server_url:
         raise ValueError("MCP server URL is empty. Set MCP_SERVER_URL or pass a URL.")
-    if not (server_url.startswith("http://") or server_url.startswith("https://")):
+    if not server_url.startswith(("http://", "https://")):
         raise ValueError("MCP server URL must start with http:// or https://")
     return MCPServerStreamableHttpParams(url=server_url)
 
