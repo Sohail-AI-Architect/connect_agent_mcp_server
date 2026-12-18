@@ -1,4 +1,4 @@
-﻿[project]
+[project]
 name = "connect-agent-mcp-server"
 version = "0.1.0"
 description = "Connect OpenAI Agents SDK agents to MCP servers over Streamable HTTP (Gemini 2.5 Flash) with runtime MCP prompts/tools and dynamic tool filtering."
