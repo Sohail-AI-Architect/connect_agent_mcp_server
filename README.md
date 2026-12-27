@@ -1,4 +1,4 @@
-﻿# Connect Agent MCP Server (OpenAI Agents SDK + Gemini)
+# Connect Agent MCP Server (OpenAI Agents SDK + Gemini)
 
 [![CI](https://github.com/Sohail-AI-Architect/connect_agent_mcp_server/actions/workflows/ci.yml/badge.svg)](https://github.com/Sohail-AI-Architect/connect_agent_mcp_server/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
@@ -6,6 +6,12 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](./LICENSE)
 
 A reference client that connects an **OpenAI Agents SDK** agent (backed by **Gemini**) to an external **MCP server** over **Streamable HTTP** — including runtime prompt fetching and dynamic tool filtering.
+
+## What to try
+
+Read the tool definitions before connecting the client. Compare the arguments the agent supplies with the structured result returned by the server.
+
+[Inspect CI runs](https://github.com/Sohail-AI-Architect/connect_agent_mcp_server/actions)
 
 ## What It Solves
 
@@ -41,6 +47,21 @@ flowchart LR
 | Architecture | Terminal Smoke |
 |---|---|
 | ![Architecture](docs/screenshots/architecture.png) | ![Terminal smoke](docs/screenshots/terminal-smoke.png) |
+
+<details>
+<summary>Blank configuration checklist</summary>
+
+Copy only the settings you need into local environment files. Keep credentials outside Git.
+
+| Template | Variable | Local value |
+| --- | --- | --- |
+| [.env.example](.env.example) | `OPENAI_API_KEY` | |
+| [.env.example](.env.example) | `GEMINI_API_KEY` | |
+| [.env.example](.env.example) | `GEMINI_BASE_URL` | |
+| [.env.example](.env.example) | `MCP_SERVER_URL` | |
+| [.env.example](.env.example) | `TRACING_DISABLED` | |
+
+</details>
 
 ## Quick Start
 
